@@ -356,7 +356,7 @@ function updateLiveClock(){
 // Countdown is anchored to the last data-received timestamp.
 // Refreshing the page won't restart it: the API's last timestamp is the anchor.
 // If a new packet updates that timestamp, the countdown naturally resets.
-const ESTIMATED_NEXT_DATA_MS = 6 * 60 * 1000;
+const ESTIMATED_NEXT_DATA_MS = 8 * 60 * 1000;
 let countdownAnchorTimestamp = null;
 
 function updateNextDataCountdown(){
