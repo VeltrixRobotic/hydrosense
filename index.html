@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b1220">
 <title>HydroSense | Monitoring Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{--bg:#08111f;--panel:#101c2d;--panel2:#142238;--line:#24364d;--text:#e8f0fa;--muted:#91a4ba;--green:#35d49a;--red:#ff647c;--yellow:#f5c65b;--blue:#56a9ff;--cyan:#46d6e8;--shadow:0 12px 32px rgba(0,0,0,.18)}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#10233b 0,#08111f 52%);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
@@ -37,9 +38,61 @@
 
 .two-col{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.info-row{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid rgba(145,164,186,.12);font-size:12px}.info-row:last-child{border-bottom:0}.info-row span:first-child{color:var(--muted)}.info-row strong{font-weight:600;text-align:right;overflow-wrap:anywhere}.footer{display:flex;justify-content:space-between;gap:12px;color:#71869e;font-size:10px;padding:2px 4px}.error{color:var(--red)}button{border:1px solid var(--line);background:#14243a;color:var(--text);border-radius:9px;padding:8px 11px;font-size:11px;cursor:pointer}button:hover{background:#1b3451}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.ov-value.ov-date{font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}.wrap{padding:17px 12px 28px}.top{align-items:flex-start}.brand h1{font-size:19px}.logo{width:40px;height:40px}.topright{justify-content:flex-end}.pill{padding:7px 9px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sensor-card{padding:12px 11px 10px}.sensor-value{font-size:23px}.overview{gap:9px}.overview-card{padding:13px;min-height:88px}.ov-value{font-size:17px}.section{padding:13px}.two-col{grid-template-columns:1fr}.chart-wrap{height:56px}.chart-wrap canvas{height:48px}}
+@media(max-width:680px){.gps-map{height:300px}.map-footer{align-items:flex-start;flex-direction:column}.ov-value.ov-date{font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}.wrap{padding:17px 12px 28px}.top{align-items:flex-start}.brand h1{font-size:19px}.logo{width:40px;height:40px}.topright{justify-content:flex-end}.pill{padding:7px 9px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sensor-card{padding:12px 11px 10px}.sensor-value{font-size:23px}.overview{gap:9px}.overview-card{padding:13px;min-height:88px}.ov-value{font-size:17px}.section{padding:13px}.two-col{grid-template-columns:1fr}.chart-wrap{height:56px}.chart-wrap canvas{height:48px}}
 @media(max-width:390px){.grid{grid-template-columns:1fr 1fr}.sensor-value{font-size:21px}.brand h1{font-size:17px}}
-</style>
+
+
+/* GPS map card */
+.gps-map{
+  display:block;
+  width:100%;
+  height:420px;
+  min-height:300px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  overflow:hidden;
+  background:#0b1726;
+  z-index:0;
+}
+.map-footer{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  color:var(--muted);
+  font-size:11px;
+  margin-top:11px;
+}
+.map-link{color:var(--cyan);text-decoration:none}
+.map-link:hover{text-decoration:underline}
+.leaflet-container{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#101c2d;color:#e8f0fa}
+.leaflet-control-attribution{font-size:9px!important}
+@media(max-width:680px){
+  .gps-map{height:300px;min-height:260px}
+  .map-footer{align-items:flex-start;flex-direction:column}
+}
+
+
+.next-update{margin-top:7px;color:var(--cyan);font-size:11px;line-height:1.4;font-weight:600}
+.next-update.due{color:var(--yellow)}
+.next-update.waiting{color:var(--muted)}
+\n</style>
+
+<!-- HydroSense browser tab favicon -->
+<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+
+
+<!-- Social link preview (host favicon/logo image at this path on your website) -->
+<meta property="og:title" content="HydroSense | Water, Soil & Environmental Monitoring">
+<meta property="og:description" content="Live HydroSense environmental monitoring dashboard.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://YOUR-DOMAIN-HERE/hydrosense-logo.png">
+<meta property="og:image:alt" content="HydroSense logo">
+<meta name="twitter:card" content="summary">
+
 </head>
 <body>
 <div class="wrap">
@@ -50,7 +103,7 @@
 
   <div class="overview">
     <div class="overview-card"><div class="ov-label">Device status</div><div class="ov-value" id="deviceStatusCard">CONNECTING</div><div class="ov-small" id="deviceId">HYDROSENSE-001</div></div>
-    <div class="overview-card"><div class="ov-label">Last data received</div><div class="ov-value ov-date" id="lastReceivedCard">—</div></div>
+    <div class="overview-card"><div class="ov-label">Last data received</div><div class="ov-value ov-date" id="lastReceivedCard">—</div><div class="ov-small next-update" id="nextUpdateCountdown">Estimated next update: waiting for data</div></div>
     <div class="overview-card"><div class="ov-label">GPS position</div><div class="ov-value" id="gpsPositionCard">—</div><div class="ov-small" id="gpsCoordinateCard">No valid coordinate</div></div>
     <div class="overview-card"><div class="ov-label">GPS satellites</div><div class="ov-value" id="gpsSatellitesCard">—</div><div class="ov-small" id="gpsFixAgeCard">Fix age: —</div></div>
   </div>
@@ -68,6 +121,18 @@
   <section class="section">
     <div class="section-head"><div><div class="section-title">🌤️ Environment</div><div class="section-sub">Ambient conditions · 12-hour history</div></div><span class="tag">ENVIRONMENT</span></div>
     <div class="grid" id="envGrid"></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="section-title">🗺️ GPS Location Map</div><div class="section-sub">Latest valid HydroSense GPS fix</div></div>
+      <span class="tag">MAP</span>
+    </div>
+    <div id="gpsMap" class="gps-map" role="application" aria-label="Map showing the HydroSense GPS location"></div>
+    <div class="map-footer">
+      <span id="gpsMapStatus">Waiting for valid GPS coordinates…</span>
+      <a id="gpsMapLink" href="#" target="_blank" rel="noopener noreferrer" class="map-link" style="display:none">Open location in OpenStreetMap ↗</a>
+    </div>
   </section>
 
   <div class="two-col">
@@ -89,7 +154,69 @@
   <div class="footer"><span>HydroSense Monitoring Dashboard</span><span id="connectionText">API: Connecting…</span></div>
 </div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
+let gpsMapInstance = null;
+let gpsMapMarker = null;
+let gpsMapAccuracyCircle = null;
+
+function ensureGpsMap(lat, lon, isLive){
+  if(!window.L){
+    const statusEl=el('gpsMapStatus');
+    if(statusEl) statusEl.textContent='Leaflet map library did not load. Check internet connection / CDN access.';
+    return false;
+  }
+  const position=[lat,lon];
+  if(!gpsMapInstance){
+    gpsMapInstance=L.map('gpsMap',{scrollWheelZoom:true}).setView(position,15);
+    const tiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
+      maxZoom:19,
+      attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI, Esri China (Hong Kong), NOSTRA, TomTom, © OpenStreetMap contributors, and the GIS User Community'
+    });
+    tiles.addTo(gpsMapInstance);
+    tiles.on('tileerror',()=>{const s=el('gpsMapStatus');if(s)s.textContent='Map tiles failed to load. Check internet access or map service availability.';});
+    gpsMapMarker=L.marker(position).addTo(gpsMapInstance);
+  }else{
+    gpsMapInstance.setView(position,15);
+    gpsMapMarker.setLatLng(position);
+  }
+  const coords=lat.toFixed(6)+', '+lon.toFixed(6);
+  gpsMapMarker.bindPopup('<strong>'+(isLive?'HydroSense live GPS':'Previous deployment position')+'</strong><br>'+coords);
+  setTimeout(()=>gpsMapInstance.invalidateSize(),150);
+  return true;
+}
+
+function updateGpsMap(gps){
+  const statusEl=el('gpsMapStatus');
+  const linkEl=el('gpsMapLink');
+  const valid=gps && Number.isFinite(Number(gps.latitude)) &&
+    Number.isFinite(Number(gps.longitude)) &&
+    Math.abs(Number(gps.latitude))<=90 && Math.abs(Number(gps.longitude))<=180;
+
+  // Known previous deployment coordinates provide a useful initial map view
+  // while the API/device is connecting. They are explicitly labeled as fallback,
+  // not presented as a current live GPS fix.
+  const lat=valid?Number(gps.latitude):1.846562;
+  const lon=valid?Number(gps.longitude):103.041147;
+  if(!ensureGpsMap(lat,lon,!!valid)) return;
+
+  if(valid){
+    const coords=lat.toFixed(6)+', '+lon.toFixed(6);
+    if(statusEl) statusEl.textContent='Live GPS point: '+coords;
+    if(linkEl){
+      linkEl.href='https://www.openstreetmap.org/?mlat='+encodeURIComponent(lat)+'&mlon='+encodeURIComponent(lon)+'#map=17/'+encodeURIComponent(lat)+'/'+encodeURIComponent(lon);
+      linkEl.style.display='inline';
+    }
+  }else{
+    if(statusEl) statusEl.textContent='No live GPS/API fix yet · map centered on previous deployment coordinates: '+lat.toFixed(6)+', '+lon.toFixed(6);
+    if(linkEl){
+      linkEl.href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=15/'+lat+'/'+lon;
+      linkEl.style.display='inline';
+    }
+  }
+}
+
 const API = {
   latest: 'https://api.veltrixrobotic.com/api/hydeosense/latest',
   history: 'https://api.veltrixrobotic.com/api/hydeosense/history?hours=12',
@@ -217,6 +344,32 @@ function formatDateTime(date){
     : '—';
 }
 
+// HydroSense deployment cycle: 4-minute telemetry window followed by
+// 5-minute deep sleep, then approximately 1 minute of warm-up before data.
+ // Estimate the next first reading about 6 minutes after the latest received record.
+const ESTIMATED_NEXT_DATA_MS = 6 * 60 * 1000;
+
+function updateNextDataCountdown(){
+  const node=el('nextUpdateCountdown');
+  if(!node) return;
+  if(!(lastDataReceivedAt instanceof Date) || Number.isNaN(lastDataReceivedAt.getTime())){
+    node.textContent='Estimated next update: waiting for first data';
+    node.className='ov-small next-update waiting';
+    return;
+  }
+  const remaining=lastDataReceivedAt.getTime()+ESTIMATED_NEXT_DATA_MS-Date.now();
+  if(remaining>0){
+    const totalSeconds=Math.ceil(remaining/1000);
+    const minutes=Math.floor(totalSeconds/60);
+    const seconds=totalSeconds%60;
+    node.textContent=`Estimated next update in ${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+    node.className='ov-small next-update';
+  }else{
+    node.textContent='Estimated update due · waiting for next data';
+    node.className='ov-small next-update due';
+  }
+}
+
 function updateLiveClock(){
   const node=el('liveClock');
   if(!node) return;
@@ -267,12 +420,10 @@ function updateDeviceHeartbeat(){
 
   if(lastDataReceivedAt){
     setText('lastReceivedCard',formatDateTime(lastDataReceivedAt));
-
   }else{
     setText('lastReceivedCard','Waiting for data');
-
   }
-
+  updateNextDataCountdown();
 }
 function fmt(value, decimals){
   if(value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
@@ -731,6 +882,7 @@ function renderLatest(payload){
   setText('gpsCoords',shownHasFix?shownCoords:'WAITING FOR GPS FIX');
   setText('gpsAltitude',shownGps?.altitude_m!=null?fmt(shownGps.altitude_m,1)+' m':'WAITING');
   setText('gpsSatellites',shownGps?.satellites ?? 'WAITING');
+  updateGpsMap(shownGps);
 
   updateDeviceHeartbeat();
   renderCards();
@@ -878,7 +1030,7 @@ buildCards();
 refreshAll();
 setInterval(refreshLatest,REFRESH_LATEST_MS);
 setInterval(refreshHistory,REFRESH_HISTORY_MS);
-setInterval(updateDeviceHeartbeat,1000);
+setInterval(updateDeviceHeartbeat,1000);\nsetInterval(updateNextDataCountdown,1000);
 el('refreshBtn').addEventListener('click',refreshAll);
 window.addEventListener('resize',()=>{clearTimeout(window.__chartResize);window.__chartResize=setTimeout(()=>{if(latestData)renderCards();},180);});
 </script>
